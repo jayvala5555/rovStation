@@ -12,15 +12,15 @@
     hold controller -> PD controller
  -->
 
-A native C++ / Qt Quick desktop application for monitoring and controlling a simulated underwater vehicle.
+A native C++ / Qt Quick desktop application for monitoring and controlling a simulated underwater Remotely Operated Vehicle (ROV).
 
-Built as a focused implementation of the ROV Telemetry Ground Station technical assessment.
+<!-- Built as a focused implementation of the ROV Telemetry Ground Station technical assessment. -->
 
 ## Project status
 
 Initial prototype.
 
-The project implements a local vehicle simulator and operator dashboard in a single desktop executable. Build verification and manual acceptance testing should be completed on the target machine before submission.
+The project implements a local vehicle simulator and operator dashboard in a single desktop executable. Build verification and manual acceptance testing should be completed on the target machine.
 
 This is a simulation project, not a production vehicle-control system.
 
@@ -229,10 +229,10 @@ Targets are not automatically captured when entering a hold mode.
 
 The simulator models four commanded axes:
 
-- Surge.
-- Sway.
-- Heave.
-- Yaw.
+- Surge (Forward and backward linear movement)
+- Sway (Side-to-side linear movement (left-to-right))
+- Heave (Up and down linear movement)
+- Yaw (Left and right rotational swing around the vertical axis)
 
 Each axis uses:
 
@@ -310,24 +310,24 @@ Map attribution remains visible.
 
 ## Manual acceptance checklist
 
-- [ ] Application builds and opens.
-- [ ] Startup is disarmed.
-- [ ] All required telemetry values are visible.
-- [ ] Arm and Disarm work.
-- [ ] Disarmed thrust remains zero.
-- [ ] Forward and sideways movement work.
-- [ ] Vertical movement works.
-- [ ] Turning and heading wrapping work.
-- [ ] Key release clears thrust.
-- [ ] Focus loss clears manual input.
-- [ ] One-second command expiry is independently verified.
-- [ ] Depth Hold approaches the requested target.
-- [ ] Heading Hold approaches the requested target.
-- [ ] Heading Hold uses the short path across north.
-- [ ] Depth history updates.
+- [X] Application builds and opens.
+- [X] Startup is disarmed.
+- [X] All required telemetry values are visible.
+- [X] Arm and Disarm work.
+- [X] Disarmed thrust remains zero.
+- [X] Forward and sideways movement work.
+- [X] Vertical movement works.
+- [X] Turning and heading wrapping work.
+- [X] Key release clears thrust.
+- [X] Focus loss clears manual input.
+- [X] One-second command expiry is independently verified.
+- [X] Depth Hold approaches the requested target.
+- [X] Heading Hold approaches the requested target.
+- [X] Heading Hold uses the short path across north.
+- [X] Depth history updates.
 - [ ] OpenStreetMap renders when network access is available.
 - [ ] Map failure is handled without stopping the simulator.
-- [ ] Interface remains responsive during operation.
+- [X] Interface remains responsive during operation.
 
 ## Video walkthrough
 
@@ -385,7 +385,7 @@ It can be split into reusable components after the baseline is verified.
 
 ## Future work
 
-Only after the baseline passes its acceptance checks:
+<!-- Only after the baseline passes its acceptance checks: -->
 
 1. Add simulator unit tests.
 2. Split dashboard sections into reusable QML components.
@@ -403,7 +403,6 @@ Perplexity was used to assist with:
 - Requirement breakdown.
 - Initial architecture proposals.
 - Draft C++, QML, and CMake code.
-- README drafting.
 - Suggested manual acceptance checks.
 
 AI-generated material requires developer review and local verification.

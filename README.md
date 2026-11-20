@@ -225,34 +225,236 @@ Targets are not automatically captured when entering a hold mode.
 | Battery | Volts |
 | Thrust | Normalized actuator output |
 
-## Simulation model
+## Simulation Model
 
-The simulator models four commanded axes:
+The application contains a small mathematical vehicle model. It is intended
+to demonstrate operator controls, telemetry, hold modes, and safety behavior.
 
-- Surge (Forward and backward linear movement)
-- Sway (Side-to-side linear movement (left-to-right))
-- Heave (Up and down linear movement)
-- Yaw (Left and right rotational swing around the vertical axis)
+It is not a high-fidelity underwater physics simulator.
 
-Each axis uses:
+<details>
 
-```text
-desired thrust
-    -> first-order actuator lag
-    -> acceleration minus velocity-dependent drag
-    -> velocity
-    -> integrated position or heading
-```
+<summary>More details about the model</summary>
 
-The thruster time constant is 0.15 seconds.
+### 1. Four controlled motion axes
 
-A nominal 20 ms timer schedules updates. Elapsed time is measured, and delayed updates are integrated using bounded substeps.
+The simulator accepts four normalized commands:
 
-Roll and pitch are illustrative responses to horizontal thrust. They are not outputs of a full six-degree-of-freedom rigid-body model.
+| Axis | Meaning | Positive command |
+|---|---|---|
+| Surge | Forward/backward motion | Forward |
+| Sway | Sideways motion | Right |
+| Heave | Vertical motion | Down |
+| Yaw | Turning | Increasing heading |
 
-Battery voltage uses a simple load-dependent discharge approximation.
+Each command is between -1 and +1.
 
-The vehicle is modeled as neutrally buoyant at zero thrust.
+For example:
+
+- Forward command +1 means maximum requested forward effort.
+- Forward command 0 means no requested forward effort.
+- Forward command -1 means maximum requested backward effort.
+
+These are normalized control values, not thrust measurements in newtons.
+
+### 2. Requested thrust and actual thrust are different
+
+A command does not immediately produce its full requested output.
+
+Instead, actual thruster output approaches the requested output gradually.
+This represents a simplified thruster-response lag.
+
+The update is:
+
+    response = 1 - exp(-dt / timeConstant)
+
+    actualThrust += response * (requestedThrust - actualThrust)
+
+Here:
+
+- dt is the simulated time step in seconds.
+- timeConstant is 0.15 seconds.
+- requestedThrust is the desired normalized output.
+- actualThrust is the current normalized actuator output.
+
+After one time constant, a step response reaches approximately 63% of its
+final value, assuming the requested output stays constant.
+
+This is a smooth lag, not a fixed delay during which nothing happens.
+
+Safety-related zeroing bypasses this lag.
+
+### 3. Thrust changes velocity
+
+Each axis stores its own velocity.
+
+At each simulation step:
+
+    acceleration = accelerationGain * actualThrust - dragGain * velocity
+
+    velocity += acceleration * dt
+
+The first term accelerates the vehicle.
+
+The second term opposes existing motion and represents simple linear drag.
+
+As speed increases, drag increases. With a constant command, the model
+eventually approaches a speed where propulsion and drag balance.
+
+The gains are chosen for a controllable demonstration, not calibrated
+against a real vehicle.
+
+### 4. Velocity changes position
+
+For vertical motion:
+
+    depth += verticalVelocity * dt
+
+Depth is measured in metres and increases downward.
+
+For heading:
+
+    heading += yawRate * dt
+
+Heading is then normalized into the range [0, 360) degrees.
+
+Horizontal velocities are body-relative. They are rotated into the
+north/east reference frame using the current heading before updating
+horizontal position.
+
+At heading 0 degrees:
+
+- Forward motion increases north position.
+- Rightward motion increases east position.
+
+At heading 90 degrees:
+
+- Forward motion increases east position.
+- Rightward motion decreases north position.
+
+### 5. Surface boundary
+
+Depth cannot become negative.
+
+When the simulated vehicle reaches the surface while moving upward:
+
+- Depth is set to zero.
+- Upward vertical velocity is removed.
+
+There is no seabed or underwater collision model.
+
+### 6. Depth Hold
+
+Depth Hold calculates a vertical command using:
+
+    depthError = targetDepth - currentDepth
+
+    verticalCommand =
+        0.8 * depthError - 0.9 * verticalVelocity
+
+The command is clamped to [-1, +1].
+
+The error term pushes the vehicle toward the target depth.
+
+The velocity term reduces the command when the vehicle is already moving
+toward the target. This helps reduce overshoot.
+
+Entering Depth Hold captures the current depth.
+
+Editing the depth input does not issue a command. Press Apply targets to
+command the entered depth while Depth Hold is selected.
+
+### 7. Heading Hold
+
+Heading Hold calculates a turning command using:
+
+    headingError = shortestSignedAngle(targetHeading - currentHeading)
+
+    turningCommand =
+        0.025 * headingError - 0.035 * yawRate
+
+The command is clamped to [-1, +1].
+
+The heading error uses the shortest path around the circle.
+
+For example, from 350 degrees to 10 degrees, the error is +20 degrees,
+not -340 degrees.
+
+Entering Heading Hold captures the current heading.
+
+Press Apply targets to command the entered heading while Heading Hold
+is selected.
+
+### 8. Roll and pitch
+
+Roll and pitch are illustrative telemetry values:
+
+- Sideways thrust produces a small roll response.
+- Forward thrust produces a small pitch response.
+- Both gradually return toward zero when the corresponding output is zero.
+
+They are not calculated from vehicle mass, inertia, buoyancy, or torque.
+
+The vehicle graphic primarily indicates heading; it is not a full 3D
+attitude visualization.
+
+### 9. Battery voltage
+
+Battery voltage starts at 16.8 V.
+
+It decreases using a small baseline drain plus a drain proportional to
+the sum of absolute normalized thruster outputs.
+
+The model has a lower display limit of 12.0 V.
+
+This is not a battery chemistry model and must not be interpreted as an
+accurate state-of-charge estimate.
+
+### 10. Timing
+
+A Qt timer requests simulation updates approximately every 20 ms.
+
+Actual elapsed time is measured rather than assuming every timer event
+arrives exactly on schedule.
+
+Long updates are divided into steps no larger than 20 ms.
+
+Catch-up work is capped at 0.25 seconds per update to keep the interface
+responsive. After a long stall, some elapsed wall-clock time is therefore
+not simulated.
+
+A stall of one second or more also clears previous manual input.
+
+### 11. Safety and motion are separate
+
+Disarming immediately sets actual thruster output to zero.
+
+Manual commands also expire after one second without fresh input.
+
+Zero thrust does not instantly mean zero velocity. Existing motion decays
+through drag.
+
+The model assumes neutral buoyancy: there is no constant sinking or rising
+force at zero thrust.
+
+### 12. Limits of this model
+
+The simulation does not model:
+
+- Individual physical thruster placement or mixing.
+- Mass and inertia tensors.
+- Detailed fluid dynamics.
+- Added mass.
+- Realistic buoyancy and ballast.
+- Water current.
+- Tether forces.
+- Sensor noise.
+- Collisions.
+- Real battery chemistry.
+
+Its purpose is a small, understandable, working assessment prototype.
+
+</details>
 
 ## Safety behavior
 
@@ -321,9 +523,16 @@ Map attribution remains visible.
 - [X] Key release clears thrust.
 - [X] Focus loss clears manual input.
 - [X] One-second command expiry is independently verified.
+- [X] Clicking outside the keyboard panel removes keyboard control.
+- [X] Switching applications clears manual input and keyboard focus.
+- [X] Returning to the application requires clicking the panel again.
 - [X] Depth Hold approaches the requested target.
 - [X] Heading Hold approaches the requested target.
 - [X] Heading Hold uses the short path across north.
+- [X] Entering Depth Hold captures current depth.
+- [X] Entering Heading Hold captures current heading.
+- [X] Editing target inputs alone does not command movement.
+- [X] Apply targets commands the active hold-mode target.
 - [X] Depth history updates.
 - [ ] OpenStreetMap renders when network access is available.
 - [ ] Map failure is handled without stopping the simulator.
@@ -342,7 +551,7 @@ Suggested sequence:
 7. Show depth history with simulated data.
 8. Show the embedded map.
 
-The assessment requests an interface walkthrough. Be prepared to explain the implementation and safety behavior separately during the interview.
+The assessment requests an interface walkthrough.
 
 ## Design tradeoffs
 

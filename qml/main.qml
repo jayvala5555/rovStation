@@ -31,9 +31,22 @@ ApplicationWindow {
         Number(data.east) /
         (111320.0 * Math.cos(referenceLatitude * Math.PI / 180.0))
 
+    Item {
+        id: neutralFocus
+        visible: true
+        width: 0
+        height: 0
+    }
+    
+    function disableKeyboardControl() {
+        pilot.resetInput()
+        neutralFocus.forceActiveFocus(Qt.OtherFocusReason)
+    }
+
     onActiveChanged: {
         if (!active)
-            pilot.resetInput()
+            disableKeyboardControl()
+            // pilot.resetInput()
     }
 
     component MetricCard: Rectangle {
@@ -183,6 +196,8 @@ ApplicationWindow {
                 to: 100
                 value: 3
                 editable: true
+
+                enabled: Number(root.data.mode) === 1
             }
 
             Label {
@@ -197,10 +212,14 @@ ApplicationWindow {
                 to: 359
                 value: 90
                 editable: true
+
+                enabled: Number(root.data.mode) === 2
             }
 
             Button {
                 text: "Apply targets"
+                enabled: Number(root.data.mode) !== 0
+
                 onClicked: station.setTargets(
                     depthTarget.value,
                     headingTarget.value
@@ -226,7 +245,7 @@ ApplicationWindow {
                 color: "#121e30"
                 radius: 12
                 border.width: 2
-                border.color: activeFocus ? "#53cbe8" : "#293b55"
+                border.color: activeFocus && root.active ? "#53cbe8" : "#293b55"
 
                 property var held: ({})
 
@@ -268,6 +287,11 @@ ApplicationWindow {
                 }
 
                 Keys.onPressed: function(event) {
+                    if (!root.active || !pilot.activeFocus) {
+                        event.accepted = false
+                        return
+                    }
+
                     if (event.key === Qt.Key_Escape) {
                         resetInput()
                         station.setArmed(false)
@@ -282,6 +306,11 @@ ApplicationWindow {
                 }
 
                 Keys.onReleased: function(event) {
+                    if (!root.active || !pilot.activeFocus) {
+                        event.accepted = false
+                        return
+                    }
+
                     if (isMovementKey(event.key)) {
                         if (!event.isAutoRepeat) {
                             delete held[event.key]
@@ -292,7 +321,12 @@ ApplicationWindow {
                 }
 
                 TapHandler {
-                    onTapped: pilot.forceActiveFocus()
+                    onTapped: {
+                        if (root.active)
+                        {
+                            pilot.forceActiveFocus(Qt.MouseFocusReason)
+                        }
+                    }
                 }
 
                 Timer {
@@ -323,7 +357,7 @@ ApplicationWindow {
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: pilot.activeFocus
+                        text: pilot.activeFocus && root.active
                               ? "Keyboard active"
                               : "Click this panel to enable movement keys."
                         color: pilot.activeFocus ? "#71e0b0" : "#ffcf7a"
@@ -658,7 +692,7 @@ ApplicationWindow {
                             wrapMode: Text.WordWrap
                             color: "#ffcf7a"
 
-                            text: "Map unavailable: " +
+                            text: "Map initialization/provider error: " +
                                   vehicleMap.errorString +
                                   "\nVehicle simulation remains available."
                         }
@@ -679,8 +713,35 @@ ApplicationWindow {
         }
     }
 
-    Component.onCompleted: station.setTargets(
-        depthTarget.value,
-        headingTarget.value
-    )
+    PointHandler {
+        parent: root.contentItem
+        target: null
+        acceptedButtons: Qt.LeftButton
+
+        onActiveChanged: {
+            if (!active || !pilot.activeFocus)
+                return
+            
+            const positionInPilot = pilot.mapFromItem(
+                root.contentItem,
+                point.position.x,
+                point.position.y
+            )
+
+            const insidePilot = 
+                positionInPilot.x >= 0 &&
+                positionInPilot.y >= 0 &&
+                positionInPilot.x < pilot.width &&
+                positionInPilot.y < pilot.height
+            
+            if (!insidePilot) {
+                root.disableKeyboardControl()
+            }
+        }
+    }
+
+    // Component.onCompleted: station.setTargets(
+    //     depthTarget.value,
+    //     headingTarget.value
+    // )
 }

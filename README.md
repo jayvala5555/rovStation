@@ -144,7 +144,7 @@ Online map tiles require network access.
 
 ### Command line
 
-From a Qt-configured terminal:
+From a Qt-configured terminal (run commands in this folder):
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
@@ -158,7 +158,11 @@ cmake -S . -B build \
   -DCMAKE_PREFIX_PATH="<your-Qt-desktop-kit-directory>"
 ```
 
-The executable output directory depends on the platform and generator.
+The executable output directory depends on the platform and generator. Now run application where executable is located:
+
+```bash
+./rovStation
+```
 
 ## Controls
 
